@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Boda de Karen y Carlos</title>
+    
+    <!-- Fuentes de Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Montserrat:wght@300;400;500;600&family=Cinzel:wght@400;500&display=swap" rel="stylesheet">
+    
+    <!-- CSS de Leaflet para el Mapa Interactivo -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <style>
+        /* Variables globales */
+        :root {
+            --primary-color: #2c2c2c;
+            --gold-light: #f3e5ab;
+            --gold-main: #d4af37;
+            --gold-dark: #aa7c11;
+            --bg-white: #fafafa;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            color: var(--primary-color);
+            background-color: var(--bg-white);
+            min-height: 100vh;
+            display: flex; flex-direction: column; align-items: center;
+            overflow-x: hidden; position: relative;
+        }
+
+        /* Capa 1: Textura granulada SOLO de fondo */
+        body::before {
+            content: ""; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.06'/%3E%3C/svg%3E");
+            pointer-events: none; z-index: 1;
+        }
+
+        /* Capa 2: Brillos Dorados Superiores */
+        .gold-splash {
+            position: absolute; top: 0; width: 100%; max-width: 1200px; height: 350px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 300'%3E%3Cstyle%3E.g%7Bfill:%23d4af37;opacity:0.5;%7D.p%7Bfill:%23f3e5ab;opacity:0.7;%7D%3C/style%3E%3Cg%3E%3Ccircle cx='50' cy='30' r='1.5' class='g'/%3E%3Ccircle cx='120' cy='70' r='2' class='p'/%3E%3Ccircle cx='80' cy='40' r='1' class='g'/%3E%3Ccircle cx='200' cy='25' r='2.5' class='p'/%3E%3Ccircle cx='250' cy='85' r='1.5' class='g'/%3E%3Ccircle cx='320' cy='40' r='2' class='g'/%3E%3Ccircle cx='450' cy='30' r='1.5' class='p'/%3E%3Ccircle cx='580' cy='65' r='2' class='g'/%3E%3Ccircle cx='680' cy='35' r='1' class='p'/%3E%3Ccircle cx='730' cy='80' r='2.5' class='g'/%3E%3Ccircle cx='150' cy='120' r='1' class='g'/%3E%3Ccircle cx='620' cy='110' r='1.5' class='p'/%3E%3C/g%3E%3C/svg%3E");
+            background-size: cover; pointer-events: none; z-index: 2;
+        }
+
+        .wrapper {
+            width: 100%; max-width: 800px; padding: 40px 20px;
+            display: flex; flex-direction: column; align-items: center; text-align: center;
+            z-index: 10;
+        }
+
+        /* Encabezado */
+        .header-section { margin-bottom: 25px; position: relative; }
+        .subtitle { font-family: 'Cinzel', serif; font-size: 11px; letter-spacing: 4px; text-transform: uppercase; color: #666; margin-bottom: -12px; position: relative; z-index: 12; }
+        .main-title { font-family: 'Great Vibes', cursive; font-size: 72px; font-weight: 400; color: #1a1a1a; line-height: 1.1; position: relative; z-index: 11; white-space: nowrap; }
+        .main-title::before, .main-title::after { content: "༺"; font-family: 'Cinzel', serif; font-size: 24px; color: var(--gold-main); vertical-align: middle; margin: 0 15px; opacity: 0.8; }
+        .main-title::after { content: "༻"; }
+
+        /* SECCIÓN DEL CONTADOR Y FOTO PRINCIPAL */
+        .hero-section {
+            width: 100%; max-width: 500px; margin-bottom: 40px; position: relative; cursor: pointer;
+        }
+        .hero-img {
+            width: 100%; height: 350px; object-fit: cover; border-radius: 12px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.08); transition: transform 0.3s ease;
+        }
+        .hero-section:hover .hero-img { transform: scale(1.02); }
+        
+        .timer-container {
+            background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(5px);
+            padding: 15px 20px; border-radius: 8px; display: flex; justify-content: center; gap: 15px;
+            position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05); border: 1px solid rgba(212, 175, 55, 0.3);
+            width: 85%;
+        }
+        .timer-unit { display: flex; flex-direction: column; align-items: center; min-width: 50px; }
+        .timer-val { font-family: 'Cinzel', serif; font-size: 22px; font-weight: 600; color: var(--gold-dark); }
+        .timer-label { font-size: 9px; text-transform: uppercase; letter-spacing: 1px; color: #666; font-weight: 500; }
+
+        /* Carrusel Infinito */
+        .carousel-slider { width: 100vw; max-width: 100%; overflow: hidden; position: relative; margin: 30px 0 35px 0; padding: 10px 0; cursor: grab; }
+        .carousel-slider:active { cursor: grabbing; }
+        .carousel-track { display: flex; gap: 20px; width: max-content; will-change: transform; }
+        .wedding-card {
+            flex: 0 0 auto; width: 210px; height: 310px; border-radius: 16px; 
+            position: relative; overflow: hidden; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+            border: 3px solid transparent;
+            background-image: linear-gradient(var(--bg-white), var(--bg-white)), linear-gradient(135deg, var(--gold-light), var(--gold-main), var(--gold-dark));
+            background-origin: border-box; background-clip: content-box, border-box; padding: 4px; transition: transform 0.3s;
+        }
+        .wedding-card:hover { transform: scale(1.02); }
+        .wedding-card::before { content: "✨"; position: absolute; top: 12px; right: 12px; font-size: 12px; z-index: 5; opacity: 0.9; }
+        .wedding-card img { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; pointer-events: none; }
+
+        /* TARJETA DE DETALLES - Fina y con destello */
+        .details-card {
+            width: 100%; max-width: 450px; padding: 35px 25px; margin-bottom: 40px;
+            position: relative; border-radius: 6px; background: rgba(255, 255, 255, 0.6);
+            border: 1px solid rgba(212, 175, 55, 0.4);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.02);
+            overflow: hidden;
+        }
+        .details-card::before {
+            content: ""; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+            background: linear-gradient(to right, rgba(255,255,255,0) 0%, rgba(255,255,255,0.8) 50%, rgba(255,255,255,0) 100%);
+            transform: rotate(30deg) translateY(-50%);
+            animation: shine-effect 4s infinite ease-in-out;
+            pointer-events: none; z-index: 1;
+        }
+        @keyframes shine-effect {
+            0% { transform: translateX(-150%) rotate(30deg); }
+            50%, 100% { transform: translateX(150%) rotate(30deg); }
+        }
+        .details-card h3 { font-family: 'Cinzel', serif; font-size: 14px; letter-spacing: 2px; margin-bottom: 6px; color: #1a1a1a; font-weight: 500; position: relative; z-index: 2; }
+        .details-card p { font-size: 14px; color: #555; line-height: 1.6; margin-bottom: 20px; position: relative; z-index: 2; }
+        .details-card p:last-child { margin-bottom: 0; }
+
+        /* Botonera */
+        .actions-panel { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 320px; }
+        .action-btn {
+            background-color: white; color: var(--primary-color); border: 1px solid #dcdcdc;
+            padding: 14px 20px; border-radius: 6px; font-size: 12px; font-weight: 500;
+            letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer;
+            transition: all 0.3s ease; width: 100%; text-decoration: none; display: inline-block;
+        }
+        .action-btn:hover { border-color: var(--gold-main); color: var(--gold-dark); transform: translateY(-1px); box-shadow: 0 4px 10px rgba(212, 175, 55, 0.15); }
+        .btn-primary { background-color: var(--gold-main); color: white; border: none; }
+        .btn-primary:hover { background-color: var(--gold-dark); color: white; }
+
+        /* MODALES */
+        .modal-view {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); backdrop-filter: blur(5px); 
+            display: flex; justify-content: center; align-items: center; z-index: 2000;
+            opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+        }
+        .modal-view.show { opacity: 1; pointer-events: auto; }
+        .modal-inner {
+            background: white; padding: 35px 25px; border-radius: 12px;
+            width: 90%; max-width: 400px; text-align: center; position: relative;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.2); animation: scaleUp 0.3s ease;
+        }
+        @keyframes scaleUp { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        
+        .modal-inner img.lightbox-img { width: 100%; height: auto; max-height: 75vh; object-fit: contain; border-radius: 8px; }
+
+        .input-box { margin-bottom: 16px; text-align: left; }
+        .input-box label { display: block; font-size: 11px; margin-bottom: 6px; font-weight: 600; text-transform: uppercase; color: #666; }
+        .input-box input, .input-box select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px; font-family: 'Montserrat', sans-serif; }
+        .success-checkmark { display: none; color: #28a745; font-size: 55px; margin: 15px 0; }
+        .close-x { position: absolute; top: 12px; right: 18px; font-size: 28px; cursor: pointer; border: none; background: none; color: #aaa; z-index: 10; }
+
+        /* MAPA INTERACTIVO */
+        #map { width: 100%; height: 280px; border-radius: 8px; margin: 15px 0; border: 1px solid var(--gold-light); }
+        .custom-marker-container { width: 55px; height: 55px; position: relative; display: block; }
+        .custom-marker-photo {
+            width: 50px; height: 50px; border-radius: 50%; border: 3px solid var(--gold-main);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.4); object-fit: cover; position: absolute; top: 0; left: 0; display: block;
+        }
+        .custom-marker-container::after { content: "✨"; position: absolute; top: -5px; right: -2px; font-size: 10px; }
+        
+        /* Agradecimiento */
+        .couple-photo { width: 100%; height: 220px; object-fit: cover; border-radius: 8px; margin-bottom: 18px; }
+        .thanks-title { font-family: 'Great Vibes', cursive; font-size: 38px; margin-bottom: 8px; color: var(--gold-dark); }
+    </style>
+</head>
+<body>
+
+    <div class="gold-splash"></div>
+
+    <div class="wrapper">
+        <div class="header-section">
+            <p class="subtitle">Te invitamos a nuestra Boda</p>
+            <h1 class="main-title">Karen y Carlos</h1>
+        </div>
+
+        <div class="hero-section" onclick="openLightbox(this)">
+            <img src="https://images.unsplash.com/photo-1606800052052-a08af7148866?w=600&q=80" alt="Karen y Carlos" class="hero-img">
+            <div class="timer-container">
+                <div class="timer-unit"><span class="timer-val" id="days">00</span><span class="timer-label">Días</span></div>
+                <div class="timer-unit"><span class="timer-val" id="hours">00</span><span class="timer-label">Horas</span></div>
+                <div class="timer-unit"><span class="timer-val" id="mins">00</span><span class="timer-label">Mins</span></div>
+                <div class="timer-unit"><span class="timer-val" id="secs">00</span><span class="timer-label">Segs</span></div>
+            </div>
+        </div>
+
+        <div class="carousel-slider" id="slider">
+            <div class="carousel-track" id="track">
+                <div class="wedding-card" onclick="openLightbox(this)"><img src="https://images.unsplash.com/photo-1519741497674-611481863552?w=400&q=80" alt="Foto 1"></div>
+                <div class="wedding-card" onclick="openLightbox(this)"><img src="https://images.unsplash.com/photo-1511285560929-80b456fea0bc?w=400&q=80" alt="Foto 2"></div>
+                <div class="wedding-card" onclick="openLightbox(this)"><img src="https://images.unsplash.com/photo-1583939003579-730e3918a45a?w=400&q=80" alt="Foto 3"></div>
+                <div class="wedding-card" onclick="openLightbox(this)"><img src="https://images.unsplash.com/photo-1532712938310-34cb3982ef74?w=400&q=80" alt="Foto 4"></div>
+                <div class="wedding-card" onclick="openLightbox(this)"><img src="https://images.unsplash.com/photo-1543854589-53e34b41b10e?w=400&q=80" alt="Foto 5"></div>
+            </div>
+        </div>
+
+        <div class="details-card">
+            <h3>Fecha & Hora</h3>
+            <p>Lunes, 1 de Junio de 2026<br>16:00 Hrs</p>
+            <h3>Lugar</h3>
+            <p>Catedral de la Inmaculada Concepción<br>Cuenca</p>
+        </div>
+
+        <div class="actions-panel">
+            <button id="cta-mapa" class="action-btn">Ver Ubicación en Mapa</button>
+            <button id="cta-whatsapp" class="action-btn">Confirmar Asistencia 1 (WhatsApp)</button>
+            <button id="cta-form" class="action-btn">Confirmar Asistencia 2 (Formulario)</button>
+            
+            <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=Boda+de+Karen+y+Carlos&dates=20260601T210000Z/20260602T040000Z&details=¡Falta+poco+para+la+boda+de+Karen+y+Carlos!+Recuerda+que+nuestro+gran+día+es+hoy.&location=Catedral+de+la+Inmaculada+Concepción,+Cuenca,+Ecuador" target="_blank" class="action-btn btn-primary" style="margin-top: 5px;">Agendar Recordatorio</a>
+        </div>
+    </div>
+
+    <!-- 1. POP-UP LIGHTBOX (Imágenes) -->
+    <div id="view-lightbox" class="modal-view">
+        <div class="modal-inner" style="max-width: 500px; padding: 15px; background: transparent; box-shadow: none;">
+            <button class="close-x" style="color: white; right: 0; top: -30px;" onclick="hideModal('view-lightbox')">×</button>
+            <img id="lightbox-img" class="lightbox-img" src="" alt="Ampliada">
+        </div>
+    </div>
+
+    <!-- 2. POP-UP DEL MAPA INTERACTIVO (Cuenca) -->
+    <div id="view-map-modal" class="modal-view">
+        <div class="modal-inner" style="max-width: 450px;">
+            <button class="close-x" onclick="hideModal('view-map-modal')">×</button>
+            <h3 style="font-family: 'Cinzel', serif; font-size: 14px; margin-bottom: 5px;">Ubicación del Evento</h3>
+            <p style="font-size: 11px; color: #666;">Catedral de la Inmaculada Concepción, Cuenca</p>
+            
+            <div id="map"></div>
+            <a href="https://www.google.com/maps/place/Catedral+de+la+Inmaculada+Concepci%C3%B3n+de+Cuenca/@-2.8974531,-79.0052172,17z" target="_blank" class="action-btn btn-primary">Cómo Llegar</a>
+        </div>
+    </div>
+
+    <!-- 3. MODAL DE FORMULARIO -->
+    <div id="view-form" class="modal-view">
+        <div class="modal-inner">
+            <button class="close-x" onclick="hideModal('view-form')">×</button>
+            <h3 style="font-family: 'Cinzel', serif; margin-bottom: 20px; font-size: 15px;">Registro de Invitados</h3>
+            <form id="wedding-form">
+                <div class="input-box"><label>Nombre</label><input type="text" id="inp-name" required></div>
+                <div class="input-box"><label>Apellido</label><input type="text" id="inp-lastname" required></div>
+                <div class="input-box"><label>Correo</label><input type="email" id="inp-email" required></div>
+                <div class="input-box">
+                    <label>Pases Recibidos</label>
+                    <select id="inp-passes" required>
+                        <option value="">Selecciona...</option>
+                        <option value="1">1 Pase</option><option value="2">2 Pases</option><option value="3">3 Pases</option><option value="4">4 Pases</option>
+                    </select>
+                </div>
+                <button type="submit" class="action-btn btn-primary">Confirmar</button>
+            </form>
+            <div id="check-box" class="success-checkmark">✓</div>
+        </div>
+    </div>
+
+    <!-- 4. MODAL DE AGRADECIMIENTO -->
+    <div id="view-thanks" class="modal-view">
+        <div class="modal-inner">
+            <img src="https://images.unsplash.com/photo-1519225421980-715cb0215aed?w=500&q=80" alt="Los Novios" class="couple-photo">
+            <h3 class="thanks-title">¡Muchas Gracias!</h3>
+            <p style="font-size: 13.5px; line-height: 1.6; color: #444;">Muchas gracias por permitirnos contar con tu importante presencia.</p>
+            <p id="status-redirect" style="font-size: 11px; color: var(--gold-dark); margin-top: 15px; letter-spacing: 1px; font-weight: 600;">REDIRIGIENDO A WHATSAPP...</p>
+        </div>
+    </div>
+
+    <!-- LIBRERÍA DE MAPAS LEAFLET -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        // --- 1. LÓGICA DEL CONTADOR ---
+        const targetDate = new Date("June 1, 2026 16:00:00").getTime();
+        
+        setInterval(() => {
+            const now = new Date().getTime();
+            const diff = targetDate - now;
+
+            if (diff > 0) {
+                document.getElementById('days').innerText = Math.floor(diff / (1000 * 60 * 60 * 24)).toString().padStart(2, '0');
+                document.getElementById('hours').innerText = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)).toString().padStart(2, '0');
+                document.getElementById('mins').innerText = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60)).toString().padStart(2, '0');
+                document.getElementById('secs').innerText = Math.floor((diff % (1000 * 60)) / 1000).toString().padStart(2, '0');
+            } else {
+                document.getElementById('days').innerText = "00";
+                document.getElementById('hours').innerText = "00";
+                document.getElementById('mins').innerText = "00";
+                document.getElementById('secs').innerText = "00";
+            }
+        }, 1000);
+
+        // --- 2. LÓGICA DEL CARRUSEL ---
+        const track = document.getElementById('track');
+        const slider = document.getElementById('slider');
+        const originalCards = Array.from(track.children);
+        
+        originalCards.forEach(card => {
+            track.appendChild(card.cloneNode(true));
+            track.insertBefore(card.cloneNode(true), track.firstChild);
+        });
+
+        let speed = 1;
+        let isDragging = false;
+        let startX, currentScrollLeft;
+        slider.scrollLeft = originalCards.length * 230;
+
+        function autoScroll() {
+            if (!isDragging) {
+                slider.scrollLeft += speed;
+                if (slider.scrollLeft >= track.scrollWidth - slider.clientWidth - 10 || slider.scrollLeft <= 10) {
+                    slider.scrollLeft = originalCards.length * 230;
+                }
+            }
+            requestAnimationFrame(autoScroll);
+        }
+        requestAnimationFrame(autoScroll);
+
+        slider.addEventListener('mousedown', (e) => { isDragging = true; startX = e.pageX - slider.offsetLeft; currentScrollLeft = slider.scrollLeft; });
+        slider.addEventListener('mouseleave', () => { isDragging = false; });
+        slider.addEventListener('mouseup', () => { isDragging = false; });
+        slider.addEventListener('mousemove', (e) => { if (!isDragging) return; const x = e.pageX - slider.offsetLeft; slider.scrollLeft = currentScrollLeft - (x - startX) * 1.5; });
+        slider.addEventListener('touchstart', (e) => { isDragging = true; startX = e.touches[0].pageX - slider.offsetLeft; currentScrollLeft = slider.scrollLeft; });
+        slider.addEventListener('touchend', () => { isDragging = false; });
+        slider.addEventListener('touchmove', (e) => { if (!isDragging) return; const x = e.touches[0].pageX - slider.offsetLeft; slider.scrollLeft = currentScrollLeft - (x - startX) * 1.5; });
+
+        // --- 3. MANEJO DE MODALES Y POP-UPS ---
+        function showModal(id) { document.getElementById(id).classList.add('show'); }
+        function hideModal(id) { document.getElementById(id).classList.remove('show'); }
+
+        function openLightbox(element) {
+            const imgSrc = element.querySelector('img').src;
+            document.getElementById('lightbox-img').src = imgSrc;
+            showModal('view-lightbox');
+        }
+
+        // --- 4. MAPA INTERACTIVO LIMPIO (Catedral de Cuenca) ---
+        let mapInstance = null;
+        const lat = -2.8974531; 
+        const lng = -79.0052172;
+
+        document.getElementById('cta-mapa').addEventListener('click', function() {
+            showModal('view-map-modal');
+            
+            setTimeout(() => {
+                if (!mapInstance) {
+                    mapInstance = L.map('map').setView([lat, lng], 16);
+
+                    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+                        attribution: '© OpenStreetMap © CARTO'
+                    }).addTo(mapInstance);
+
+                    const couplePhotoUrl = "https://images.unsplash.com/photo-1522673607200-164d1b6ce486?w=100&h=100&fit=crop&q=80"; 
+                    const customIcon = L.divIcon({
+                        className: 'custom-marker-node',
+                        html: `<div class="custom-marker-container"><img src="${couplePhotoUrl}" class="custom-marker-photo"></div>`,
+                        iconSize: [50, 50],
+                        iconAnchor: [25, 25] 
+                    });
+
+                    L.marker([lat, lng], { icon: customIcon }).addTo(mapInstance)
+                     .bindPopup("<b>¡Aquí nos casamos!</b><br>Catedral de la Inmaculada Concepción").openPopup();
+                } else {
+                    mapInstance.invalidateSize();
+                }
+            }, 300); 
+        });
+
+        // --- 5. LÓGICA DE BOTONES DE CONFIRMACIÓN CON GOOGLE SHEETS ---
+        
+        document.getElementById('cta-whatsapp').addEventListener('click', function() {
+            document.getElementById('status-redirect').style.display = 'block';
+            showModal('view-thanks');
+            setTimeout(() => {
+                window.location.href = "https://api.whatsapp.com/send?phone=593985791326&text=Hola%20Carlos%F0%9F%91%8B%0AConfirmo%20mi%20asistencia%20a%20la%20boda%E2%9B%AA";
+            }, 5000);
+        });
+
+        document.getElementById('cta-form').addEventListener('click', function() {
+            document.getElementById('wedding-form').style.display = 'block';
+            document.getElementById('check-box').style.display = 'none';
+            document.getElementById('wedding-form').reset();
+            showModal('view-form');
+        });
+
+        document.getElementById('wedding-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const btn = this.querySelector('button[type="submit"]');
+            const originalText = btn.innerText;
+            btn.innerText = "Enviando...";
+            btn.disabled = true;
+
+            // Uso de URLSearchParams para que Google lo formatee correctamente
+            const data = new URLSearchParams();
+            data.append('nombre', document.getElementById('inp-name').value);
+            data.append('apellido', document.getElementById('inp-lastname').value);
+            data.append('correo', document.getElementById('inp-email').value);
+            data.append('pases', document.getElementById('inp-passes').value);
+
+            // TU URL MÁGICA DE GOOGLE APPS SCRIPT
+            const scriptURL = 'https://script.google.com/macros/s/AKfycbxzXrG6iv_oKcYnBmWUSGVhdVI-83LqkXEts7zeU00peAN0DnZzzKwhA7HgrX2v_zxu/exec';
+
+            // ENVÍO CON NO-CORS
+            fetch(scriptURL, { 
+                method: 'POST', 
+                body: data, 
+                mode: 'no-cors' 
+            })
+            .then(response => {
+                this.style.display = 'none';
+                document.getElementById('check-box').style.display = 'block';
+                
+                setTimeout(() => {
+                    hideModal('view-form');
+                    document.getElementById('status-redirect').style.display = 'none';
+                    showModal('view-thanks');
+                    
+                    setTimeout(() => { hideModal('view-thanks'); }, 4000);
+                    
+                    btn.innerText = originalText;
+                    btn.disabled = false;
+                    this.reset(); 
+                }, 2500);
+            })
+            .catch(error => {
+                console.error('Error!', error.message);
+                btn.innerText = originalText;
+                btn.disabled = false;
+                alert("Hubo un error al enviar tu confirmación. Por favor, intenta de nuevo.");
+            });
+        });
+    </script>
+</body>
+</html>
